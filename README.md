@@ -115,5 +115,6 @@ Một trang web tĩnh gọn nhẹ (chỉ gồm 1 file `index.html`, không cần
 
 1. **Tải mã nguồn:** Bấm **Fork** hoặc chạy `git clone https://github.com/ltkcoder/TTMN.git`.
 2. **Thay ảnh:** Chuẩn bị 2 ảnh `.jpg` hoặc `.png` (tránh đuôi `.HEIC`), nén còn khoảng **200–400 KB/ảnh** qua [TinyPNG](https://tinypng.com/) hoặc [Squoosh](https://squoosh.app/), đặt tên chữ thường không dấu (`puzzle.jpg`, `couple.jpg`) và đặt cùng thư mục với `index.html`.
-3. **Sửa nội dung trong `CONFIG`:**
+3. **Sửa nội dung trong `CONFIG`:** Mở `index.html`, tìm `CONFIG` ở đầu thẻ `<script>` để cập nhật đường dẫn ảnh (`puzzleImage`, `couplePhoto`), lời tỏ tình, câu trêu trên nút Từ chối, và **nhớ đổi `devMode: false`** trước khi gửi thật.
+4. **Đưa lên GitHub Pages:** Push toàn bộ file lên nhánh `main` của repo **Public**, vào **Settings → Pages**, chọn nhánh `main` và thư mục `/ (root)` rồi bấm **Save**. Chờ 1–2 phút là có link online để gửi hoặc tạo mã QR.
 

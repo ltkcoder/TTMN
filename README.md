@@ -47,7 +47,7 @@ cd TTMN
 ### 2. Replace the images
 1. Prepare two `.jpg` or `.png` photos (avoid `.HEIC` files from iPhone as browsers cannot render them).
 2. Pick photos with the subject near the center (the board auto-crops to a centered square) and compress them to **200–400 KB** via [TinyPNG](https://tinypng.com/) or [Squoosh](https://squoosh.app/) for fast 4G loading.
-3. Place both files in the same folder as `index.html` (e.g., `puzzle.jpg` and `couple.jpg`).
+3. Place both files in the same folder as `index.html` (e.g., `puzzle-image.jpg` and `final-image.jpg`).
 
 **Note:** GitHub Pages is case-sensitive. Use lowercase filenames without spaces and make sure they match `CONFIG` character-for-character.
 
@@ -56,8 +56,8 @@ Open `index.html` and locate the `CONFIG` object at the top of the `<script>` ta
 
 | Property | Description | Recommended for Production |
 | :--- | :--- | :--- |
-| `puzzleImage` | Path to the puzzle image (falls back to built-in artwork if empty) | `"./puzzle.jpg"` |
-| `couplePhoto` | Path to the Polaroid photo shown after tapping **Accept** | `"./couple.jpg"` |
+| `puzzle-image` | Path to the puzzle image (falls back to built-in artwork if empty) | `"./puzzle.jpg"` |
+| `final-image` | Path to the Polaroid photo shown after tapping **Accept** | `"./couple.jpg"` |
 | `devMode` | Toggles the bottom test toolbar | Set to **`false`** before sharing |
 | **Confession text & titles** | Message lines displayed after solving the puzzle | Customize with your own words |
 | **Decline button prompts** | Rotating teasing messages triggered on each teleport | Personalize to match your vibe |
@@ -96,7 +96,7 @@ Free to fork, customize, and share for personal use. Good luck!
 
 [Back to English](#-puzzle-confession--interactive-4x4-sliding-puzzle-web-app)
 
-Một trang web tĩnh gọn nhẹ (chỉ gồm 1 file `index.html`, không cần cài thư viện hay backend) được "ngụy trang" dưới dạng trò chơi xếp hình trượt 4x4. Khi người chơi hoàn thành bức ảnh, giao diện sẽ bất ngờ chuyển sang tông màu hồng lãng mạn kèm lời tỏ tình, nút **Từ chối** biết dịch chuyển tức thời và pháo hoa trái tim.
+Một trang web tĩnh gọn nhẹ (chỉ gồm 1 file `gamepuzzle.html`, không cần cài thư viện hay backend) được "ngụy trang" dưới dạng trò chơi xếp hình trượt 4x4. Khi người chơi hoàn thành bức ảnh, giao diện sẽ bất ngờ chuyển sang tông màu hồng lãng mạn kèm lời tỏ tình, nút **Từ chối** biết dịch chuyển tức thời và pháo hoa trái tim.
 
 **Live Demo:** `https://ltkcoder.github.io/TTMN/`
 
@@ -114,7 +114,7 @@ Một trang web tĩnh gọn nhẹ (chỉ gồm 1 file `index.html`, không cần
 ### Hướng dẫn tải về & cá nhân hóa
 
 1. **Tải mã nguồn:** Bấm **Fork** hoặc chạy `git clone https://github.com/ltkcoder/TTMN.git`.
-2. **Thay ảnh:** Chuẩn bị 2 ảnh `.jpg` hoặc `.png` (tránh đuôi `.HEIC`), nén còn khoảng **200–400 KB/ảnh** qua [TinyPNG](https://tinypng.com/) hoặc [Squoosh](https://squoosh.app/), đặt tên chữ thường không dấu (`puzzle.jpg`, `couple.jpg`) và đặt cùng thư mục với `index.html`.
-3. **Sửa nội dung trong `CONFIG`:** Mở `index.html`, tìm `CONFIG` ở đầu thẻ `<script>` để cập nhật đường dẫn ảnh (`puzzleImage`, `couplePhoto`), lời tỏ tình, câu trêu trên nút Từ chối, và **nhớ đổi `devMode: false`** trước khi gửi thật.
+2. **Thay ảnh:** Chuẩn bị 2 ảnh `.jpg` hoặc `.png` (tránh đuôi `.HEIC`), nén còn khoảng **200–400 KB/ảnh** qua [TinyPNG](https://tinypng.com/) hoặc [Squoosh](https://squoosh.app/), đặt tên chữ thường không dấu (`puzzle-image.jpg`, `couple-image.jpg`) và đặt cùng thư mục với `gamepuzzle.html`.
+3. **Sửa nội dung trong `CONFIG`:** Mở `gamepuzzle.html`, tìm `CONFIG` ở đầu thẻ `<script>` để cập nhật đường dẫn ảnh (`puzzle-image`, `final-image`), lời tỏ tình, câu trêu trên nút Từ chối, và **nhớ đổi `devMode: false`** trước khi gửi thật.
 4. **Đưa lên GitHub Pages:** Push toàn bộ file lên nhánh `main` của repo **Public**, vào **Settings → Pages**, chọn nhánh `main` và thư mục `/ (root)` rồi bấm **Save**. Chờ 1–2 phút là có link online để gửi hoặc tạo mã QR.
 

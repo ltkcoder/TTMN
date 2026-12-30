@@ -1,0 +1,1687 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Slide Puzzle 4×4</title>
+  <style>
+    /* =====================================================================
+       THIẾT LẬP CHUNG — THUẦN CSS, KHÔNG THƯ VIỆN NGOÀI, TỐI ƯU 4G & MOBILE
+       ===================================================================== */
+    :root {
+      --bg-game: linear-gradient(135deg, #f8fafc 0%, #e0e7ff 100%);
+      --card-game: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --accent-game: #4f46e5;
+      --accent-game-hover: #4338ca;
+      --board-bg: #cbd5e1;
+
+      --bg-love: linear-gradient(135deg, #fff0f6 0%, #ffd6e7 50%, #ffc2dc 100%);
+      --pink-primary: #ec4899;
+      --pink-deep: #db2777;
+      --love-text: #831843;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      overscroll-behavior: none;
+      touch-action: manipulation;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text-main);
+      background: var(--bg-game);
+      transition: background 1.1s ease, color 0.8s ease;
+    }
+
+    body.romantic-mode {
+      background: var(--bg-love);
+      color: var(--love-text);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Canvas pháo hoa trái tim toàn màn hình */
+    #fireworks-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 40;
+      opacity: 0;
+      transition: opacity 0.5s ease;
+    }
+
+    #fireworks-canvas.active {
+      opacity: 1;
+    }
+
+    /* Lớp trái tim bay nền ở màn hình tỏ tình */
+    #floating-hearts {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 5;
+      opacity: 0;
+      transition: opacity 1s ease;
+    }
+
+    body.romantic-mode #floating-hearts {
+      opacity: 1;
+    }
+
+    .bg-heart {
+      position: absolute;
+      bottom: -40px;
+      user-select: none;
+      opacity: 0;
+      animation: floatUp linear forwards;
+      filter: drop-shadow(0 4px 8px rgba(236, 72, 153, 0.25));
+    }
+
+    @keyframes floatUp {
+      0% { transform: translateY(0) translateX(0) rotate(0deg) scale(0.7); opacity: 0; }
+      15% { opacity: 0.78; }
+      85% { opacity: 0.65; }
+      100% { transform: translateY(-112dvh) translateX(var(--drift, 20px)) rotate(var(--rot, 25deg)) scale(1.15); opacity: 0; }
+    }
+
+    /* Khung căn giữa nội dung theo 100dvh */
+    .app-wrapper {
+      position: relative;
+      z-index: 10;
+      min-height: 100dvh;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px 14px 76px;
+    }
+
+    /* Khi tắt devMode thì cân đối padding đều hơn */
+    body.prod-mode .app-wrapper {
+      padding: 16px 14px 20px;
+    }
+
+    /* =====================================================================
+       MÀN HÌNH 1: COSPLAY MINIGAME SLIDE PUZZLE 4x4
+       ===================================================================== */
+    .game-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card-game);
+      border-radius: 22px;
+      padding: 16px;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.09), 0 3px 10px rgba(15, 23, 42, 0.05);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      transition: transform 0.6s ease, opacity 0.6s ease;
+    }
+
+    .game-card.hiding {
+      opacity: 0;
+      transform: scale(0.94) translateY(-12px);
+      pointer-events: none;
+    }
+
+    /* Header: Tên game + Timer + Bước đi */
+    .game-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .game-title-group h1 {
+      font-size: 1.18rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+    }
+
+    .game-title-group p {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .stats-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stat-pill {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 11px;
+      padding: 4px 9px;
+      text-align: center;
+      min-width: 56px;
+    }
+
+    .stat-label {
+      display: block;
+      font-size: 0.62rem;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+
+    .stat-value {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--accent-game);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Thanh chọn độ khó dạng Segmented Pill Buttons */
+    .difficulty-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 13px;
+      margin-bottom: 12px;
+      border: 1px solid #e2e8f0;
+    }
+
+    .diff-btn {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 7px 6px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .diff-btn.active {
+      background: #ffffff;
+      color: var(--accent-game);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Bàn cờ 4x4 vuông vắn */
+    .board-container {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: var(--board-bg);
+      border-radius: 16px;
+      padding: 5px;
+      box-shadow: inset 0 2px 8px rgba(15, 23, 42, 0.14);
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+
+    .board-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    .tile {
+      position: absolute;
+      width: calc(25% - 6px);
+      height: calc(25% - 6px);
+      border-radius: 10px;
+      cursor: pointer;
+      user-select: none;
+      overflow: hidden;
+      background-color: #ffffff;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.14);
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+    }
+
+    .tile:active {
+      filter: brightness(0.95);
+    }
+
+    /* Mảnh thứ 16 ẩn cho đến khi giải xong */
+    .tile.last-piece {
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    .tile.last-piece.revealed {
+      opacity: 1;
+    }
+
+    .tile-number {
+      position: relative;
+      z-index: 2;
+      margin: 4px;
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.56);
+      color: #ffffff;
+      font-size: 0.68rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.2s ease;
+    }
+
+    .board-container.hide-numbers .tile-number {
+      opacity: 0;
+    }
+
+    /* Hiệu ứng lấp lánh khi ghép đúng hoàn toàn */
+    .board-container.solved-sparkle {
+      animation: solvedPulse 1s ease;
+    }
+
+    @keyframes solvedPulse {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.025); box-shadow: 0 0 0 8px rgba(79, 70, 229, 0.25); }
+      75% { box-shadow: 0 0 0 12px rgba(236, 72, 153, 0.28); }
+      100% { transform: scale(1); }
+    }
+
+    /* Khu vực tiện ích nhỏ gọn dưới bàn cờ */
+    .game-utilities {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ref-thumb-btn {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #cbd5e1;
+      padding: 0;
+      cursor: pointer;
+      flex-shrink: 0;
+      background: #f1f5f9;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.08);
+      transition: transform 0.15s ease, border-color 0.2s ease;
+    }
+
+    .ref-thumb-btn:hover {
+      border-color: var(--accent-game);
+    }
+
+    .ref-thumb-btn:active {
+      transform: scale(0.95);
+    }
+
+    .ref-thumb-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .ref-zoom-badge {
+      position: absolute;
+      right: 2px;
+      bottom: 2px;
+      background: rgba(15, 23, 42, 0.65);
+      color: #ffffff;
+      font-size: 0.58rem;
+      line-height: 1;
+      padding: 2px 3px;
+      border-radius: 4px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 12px;
+      font-family: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, box-shadow 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn-game-primary {
+      background: var(--accent-game);
+      color: #ffffff;
+      padding: 11px 12px;
+      font-size: 0.85rem;
+      box-shadow: 0 6px 14px rgba(79, 70, 229, 0.24);
+      flex: 1;
+    }
+
+    .btn-game-primary:hover {
+      background: var(--accent-game-hover);
+    }
+
+    .btn-game-secondary {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      padding: 11px 12px;
+      font-size: 0.82rem;
+    }
+
+    .btn-game-secondary:hover {
+      background: #e2e8f0;
+    }
+
+    /* Modal phóng to ảnh mẫu */
+    .preview-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+
+    .preview-modal.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .preview-modal-card {
+      background: #ffffff;
+      padding: 10px;
+      border-radius: 18px;
+      max-width: 340px;
+      width: 100%;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+      text-align: center;
+    }
+
+    .preview-modal-card img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      border-radius: 12px;
+      display: block;
+    }
+
+    .preview-modal-hint {
+      margin-top: 8px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* =====================================================================
+       MÀN HÌNH 2: TỎ TÌNH (GIAO DIỆN HỒNG + TRÁI TIM + NÚT TELEPORT)
+       ===================================================================== */
+    .love-card {
+      width: 100%;
+      max-width: 460px;
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 26px;
+      padding: 24px 18px;
+      border: 1.5px solid rgba(255, 255, 255, 0.94);
+      box-shadow: 0 22px 55px rgba(219, 39, 119, 0.18), 0 0 28px rgba(244, 114, 182, 0.14);
+      text-align: center;
+      opacity: 0;
+      transform: translateY(18px) scale(0.96);
+      transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .love-card.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .heart-badge {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #f472b6, #ec4899);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.55rem;
+      box-shadow: 0 10px 22px rgba(236, 72, 153, 0.34);
+      animation: heartBeat 1.5s infinite ease-in-out;
+    }
+
+    @keyframes heartBeat {
+      0%, 100% { transform: scale(1); }
+      25% { transform: scale(1.1); }
+      45% { transform: scale(0.98); }
+      65% { transform: scale(1.07); }
+    }
+
+    .confession-header {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--pink-deep);
+      margin-bottom: 12px;
+    }
+
+    .confession-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      text-align: left;
+      margin-bottom: 10px;
+      min-height: 90px;
+      cursor: pointer;
+    }
+
+    .confession-line {
+      background: rgba(255, 255, 255, 0.82);
+      border-left: 3.5px solid #f472b6;
+      border-radius: 13px;
+      padding: 9px 13px;
+      font-size: 0.92rem;
+      line-height: 1.5;
+      color: #6b1d45;
+      opacity: 0;
+      transform: translateY(8px);
+      animation: lineReveal 0.55s ease forwards;
+      box-shadow: 0 3px 10px rgba(236, 72, 153, 0.06);
+    }
+
+    @keyframes lineReveal {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .tap-hint {
+      font-size: 0.74rem;
+      color: #be185d;
+      opacity: 0.75;
+      margin-bottom: 10px;
+      min-height: 16px;
+      transition: opacity 0.3s ease;
+    }
+
+    /* Khu vực câu hỏi & 2 nút hành động */
+    .decision-area {
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    .decision-area.show {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .question-text {
+      font-size: 1.12rem;
+      font-weight: 800;
+      color: #9d174d;
+      background: linear-gradient(135deg, #fff0f6, #ffe4ef);
+      border: 1.5px solid #fbcfe8;
+      border-radius: 16px;
+      padding: 11px 14px;
+      margin-bottom: 14px;
+    }
+
+    .decision-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-accept {
+      background: linear-gradient(135deg, #ec4899 0%, #db2777 100%);
+      color: #ffffff;
+      padding: 13px 26px;
+      font-size: 1rem;
+      border-radius: 999px;
+      box-shadow: 0 10px 24px rgba(219, 39, 119, 0.36);
+      animation: gentlePulse 2s infinite ease-in-out;
+      position: relative;
+      z-index: 20;
+    }
+
+    @keyframes gentlePulse {
+      0%, 100% { box-shadow: 0 10px 24px rgba(219, 39, 119, 0.34), 0 0 0 0 rgba(236, 72, 153, 0.35); }
+      50% { box-shadow: 0 12px 28px rgba(219, 39, 119, 0.45), 0 0 0 10px rgba(236, 72, 153, 0); }
+    }
+
+    /* Nút Từ chối: KHÔNG transition left/top để teleport tức thời */
+    .btn-reject {
+      background: #ffffff;
+      color: #64748b;
+      border: 1.5px solid #e2e8f0;
+      padding: 12px 20px;
+      font-size: 0.92rem;
+      border-radius: 999px;
+      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.1);
+      z-index: 35;
+      white-space: nowrap;
+      transition: none;
+    }
+
+    .btn-reject.teleport-pop {
+      animation: teleportPop 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes teleportPop {
+      0% { transform: scale(0.2); opacity: 0.15; }
+      70% { transform: scale(1.08); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .teleport-puff {
+      position: fixed;
+      z-index: 34;
+      pointer-events: none;
+      font-size: 1.35rem;
+      transform: translate(-50%, -50%);
+      animation: puffFade 0.55s ease-out forwards;
+    }
+
+    @keyframes puffFade {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.7); }
+      100% { opacity: 0; transform: translate(-50%, -85%) scale(1.6); }
+    }
+
+    /* =====================================================================
+       MÀN HÌNH 3: ĐỒNG Ý — PHÁO HOA TRÁI TIM & KHUNG POLAROID
+       ===================================================================== */
+    .accepted-view {
+      animation: lineReveal 0.7s ease forwards;
+    }
+
+    .accepted-title {
+      font-size: 1.38rem;
+      font-weight: 800;
+      color: var(--pink-deep);
+      margin-bottom: 14px;
+      line-height: 1.3;
+    }
+
+    .polaroid {
+      background: #ffffff;
+      padding: 11px 11px 16px;
+      border-radius: 15px;
+      box-shadow: 0 18px 36px rgba(190, 24, 93, 0.2), 0 4px 12px rgba(0, 0, 0, 0.06);
+      max-width: 285px;
+      margin: 0 auto 14px;
+      transform: rotate(-2deg);
+      transition: transform 0.35s ease;
+    }
+
+    .polaroid:hover {
+      transform: rotate(0deg) scale(1.02);
+    }
+
+    .polaroid-photo-wrap {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      border-radius: 9px;
+      overflow: hidden;
+      background: #fff1f7;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .polaroid-photo-wrap img,
+    .polaroid-photo-wrap svg {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      display: block;
+    }
+
+    .polaroid-caption {
+      margin-top: 10px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #9d174d;
+    }
+
+    .accepted-subtitle {
+      font-size: 0.92rem;
+      line-height: 1.55;
+      color: #6b1d45;
+      margin-bottom: 14px;
+    }
+
+    .btn-more-fw {
+      background: linear-gradient(135deg, #f472b6, #ec4899);
+      color: #ffffff;
+      padding: 10px 20px;
+      font-size: 0.88rem;
+      border-radius: 999px;
+      box-shadow: 0 8px 20px rgba(236, 72, 153, 0.3);
+    }
+
+    /* =====================================================================
+       THANH CÔNG CỤ TEST (CHỈ HIỆN KHI CONFIG.devMode === true)
+       ===================================================================== */
+    .dev-bar {
+      position: fixed;
+      left: 50%;
+      bottom: 10px;
+      transform: translateX(-50%);
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: calc(100vw - 16px);
+      background: rgba(15, 23, 42, 0.86);
+      backdrop-filter: blur(10px);
+      padding: 6px 8px;
+      border-radius: 15px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+    }
+
+    .dev-btn {
+      background: rgba(255, 255, 255, 0.14);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 9px;
+      padding: 6px 9px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: background 0.18s ease;
+    }
+
+    .dev-btn:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    .dev-file-input {
+      display: none;
+    }
+
+    @media (max-width: 380px) {
+      .game-card, .love-card { padding: 14px 12px; }
+      .game-title-group h1 { font-size: 1.05rem; }
+      .confession-line { font-size: 0.86rem; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="fireworks-canvas"></canvas>
+  <div id="floating-hearts" aria-hidden="true"></div>
+
+  <main class="app-wrapper">
+    <!-- ==================== MÀN HÌNH 1: SLIDE PUZZLE 4x4 ==================== -->
+    <section id="game-section" class="game-card" aria-label="Minigame xếp hình trượt 4x4">
+      <div class="game-header">
+        <div class="game-title-group">
+          <h1>Slide Puzzle 4×4</h1>
+          <p>Trượt các ô để ghép thành ảnh hoàn chỉnh</p>
+        </div>
+        <div class="stats-group">
+          <div class="stat-pill">
+            <span class="stat-label">Giờ</span>
+            <span id="timer-display" class="stat-value">00:00</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Bước</span>
+            <span id="move-count" class="stat-value">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Thanh chọn độ khó Dễ | Vừa | Khó -->
+      <div class="difficulty-bar" role="tablist" aria-label="Chọn độ khó">
+        <button class="diff-btn" type="button" data-diff="easy">Dễ</button>
+        <button class="diff-btn" type="button" data-diff="medium">Vừa</button>
+        <button class="diff-btn" type="button" data-diff="hard">Khó</button>
+      </div>
+
+      <!-- Bảng chơi 4x4 -->
+      <div id="board-container" class="board-container">
+        <div id="board-inner" class="board-inner"></div>
+      </div>
+
+      <!-- Khu vực tiện ích nhỏ gọn -->
+      <div class="game-utilities">
+        <button id="ref-thumb-btn" class="ref-thumb-btn" type="button" title="Chạm để phóng to ảnh mẫu">
+          <img id="ref-thumb-img" alt="Ảnh mẫu" />
+          <span class="ref-zoom-badge">🔍</span>
+        </button>
+        <button id="toggle-num-btn" class="btn btn-game-secondary" type="button">Ẩn số</button>
+        <button id="reset-btn" class="btn btn-game-primary" type="button">↻ Xáo ván mới</button>
+      </div>
+    </section>
+
+    <!-- ==================== MÀN HÌNH 2 & 3: TỎ TÌNH & CHÚC MỪNG ==================== -->
+    <section id="love-section" class="love-card hidden" aria-live="polite">
+      <div id="confession-view">
+        <div class="heart-badge">💌</div>
+        <h2 id="confession-title" class="confession-header"></h2>
+
+        <div id="confession-lines" class="confession-lines" title="Chạm để hiện dòng tiếp theo"></div>
+        <p id="tap-hint" class="tap-hint">Chạm vào khung để đọc nhanh hơn ✨</p>
+
+        <div id="decision-area" class="decision-area">
+          <div id="question-text" class="question-text"></div>
+          <div class="decision-actions">
+            <button id="accept-btn" class="btn btn-accept" type="button"></button>
+            <button id="reject-btn" class="btn btn-reject" type="button">Từ chối 🙈</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="accepted-view" class="accepted-view hidden">
+        <h2 id="accepted-title" class="accepted-title"></h2>
+        <div class="polaroid">
+          <div id="polaroid-photo-wrap" class="polaroid-photo-wrap"></div>
+          <div id="polaroid-caption" class="polaroid-caption"></div>
+        </div>
+        <p id="accepted-subtitle" class="accepted-subtitle"></p>
+        <button id="more-fw-btn" class="btn btn-more-fw" type="button">Bắn thêm pháo hoa 🎆</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal phóng to xem nhanh ảnh mẫu -->
+  <div id="preview-modal" class="preview-modal" role="dialog" aria-modal="true" aria-label="Xem ảnh mẫu">
+    <div class="preview-modal-card">
+      <img id="preview-modal-img" alt="Ảnh mẫu phóng to" />
+      <p class="preview-modal-hint">Chạm bất kỳ đâu để đóng</p>
+    </div>
+  </div>
+
+  <!-- Thanh công cụ Test (chỉ hiện khi CONFIG.devMode === true) -->
+  <div id="dev-bar" class="dev-bar hidden" aria-label="Công cụ test nhanh">
+    <button id="dev-skip-btn" class="dev-btn" type="button">⚡ Giải nhanh</button>
+    <label class="dev-btn">
+      🖼️ Ảnh Puzzle
+      <input id="dev-puzzle-input" class="dev-file-input" type="file" accept="image/*" />
+    </label>
+    <label class="dev-btn">
+      💑 Ảnh Kỷ niệm
+      <input id="dev-couple-input" class="dev-file-input" type="file" accept="image/*" />
+    </label>
+    <button id="dev-replay-btn" class="dev-btn" type="button">🔄 Chơi lại</button>
+  </div>
+
+  <script>
+    /* =====================================================================
+       KHỐI CONFIG — CHỈNH SỬA TẠI ĐÂY 
+       ===================================================================== */
+    const CONFIG = {
+      // 1. Chế độ Test: bật thanh công cụ ở đáy màn hình.
+      // QUAN TRỌNG: Đổi thành false trước khi gửi link thật cho người ấy!
+      devMode: true,
+
+      // 2. Độ khó mặc định khi mới mở trang: 'easy' | 'medium' | 'hard'
+      defaultDifficulty: "easy",
+
+      // 3. Số bước đảo ngược hợp lệ từ trạng thái hoàn chỉnh (100% luôn giải được)
+      difficultyMoves: {
+        easy: 5,
+        medium: 18,
+        hard: 48
+      },
+
+      // 4. Ảnh cho bảng Puzzle 4x4:
+      // - Để '' sẽ tự vẽ tranh minh họa pastel bằng Canvas.
+      // - Tự chèn ảnh: copy file ảnh vào cùng thư mục repo rồi điền './puzzle.jpg'
+      puzzleImage: "./puzzle-image.jpg",
+
+      // 5. Ảnh kỷ niệm hiện trong khung Polaroid sau khi bấm Đồng ý:
+      // - Để '' sẽ tự vẽ ảnh cặp đôi SVG dễ thương.
+      // - Tự chèn ảnh: copy file ảnh vào cùng thư mục repo rồi điền './couple.jpg'
+      couplePhoto: "./final-image.jpg",
+
+      // 6. Nội dung màn hình tỏ tình (từ bạn bè -> người yêu)
+      confessionTitle: "Có một bí mật nhỏ dành cho em...",
+      confessionLines: [
+        "Giỏi quá, em giải xong bức hình rồi nè 🎉",
+        "Thật ra đây không phải là một trò xếp hình bình thường đâu...",
+        "Em có nhớ là anh nói thi xong sẽ tạo bất ngờ cho em hong ? Thì đây là nó đóo",
+        "Thật ra là anh biết mình vụng về đôi khi khó nói bằng lời nên anh quyết định sẽ tạo bất ngờ theo cách này",
+        "Từ ngày tụi mình làm bạn đến giờ, mỗi lần đi chơi hay trò chuyện cùng em đều làm con tim anh rung động liên hồi.",
+        "Anh nghĩ mình không còn là 'bạn bè' nữa rồi."
+      ],
+      questionText: "Em đồng ý làm người thương của anh nhé?",
+      yesBtnText: "Đồng ý 💖",
+
+      // 7. Các câu trêu chọc đổi liên tục mỗi lần bấm nút Từ chối (teleport)
+      noTexts: [
+        "Ủa bấm hụt rồi 😜",
+        "Không cho từ chối đâu!",
+        "Dịch chuyển tức thời nè~ ✨",
+        "Bấm nút màu hồng kìa 💕",
+        "Bắt không kịp đâu hehe 💨",
+        "Thôi đồng ý đi mà 🥺",
+        "Lại chạy tiếp nè 🏃‍♂️"
+      ],
+
+      // 8. Nội dung màn hình chúc mừng sau khi Đồng ý
+      celebrationTitle: "Chính thức hết làm bạn rồi nha! 💖",
+      polaroidCaption: "Từ bạn bè → Người yêu 💗",
+      celebrationNote:
+        "Cảm ơn em đã đồng ý. Từ hôm nay tụi mình sẽ cùng nhau viết tiếp thật nhiều kỷ niệm thật đẹp nhé!"
+    };
+
+    /* =====================================================================
+       TRẠNG THÁI ỨNG DỤNG & THAM CHIẾU DOM
+       ===================================================================== */
+    const GRID_SIZE = 4;
+    const TOTAL_TILES = 16;
+
+    let currentDifficulty = CONFIG.defaultDifficulty in CONFIG.difficultyMoves
+      ? CONFIG.defaultDifficulty
+      : "easy";
+    let board = [];
+    let moves = 0;
+    let elapsedSeconds = 0;
+    let timerInterval = null;
+    let isSolved = false;
+    let showNumbers = true;
+
+    let croppedPuzzleDataUrl = "";
+    let activeCouplePhotoUrl = CONFIG.couplePhoto;
+
+    let currentLineIndex = 0;
+    let revealTimer = null;
+    let rejectClickCount = 0;
+    let acceptScale = 1;
+    let floatingHeartInterval = null;
+
+    const gameSection = document.getElementById("game-section");
+    const loveSection = document.getElementById("love-section");
+    const boardContainer = document.getElementById("board-container");
+    const boardInner = document.getElementById("board-inner");
+    const timerDisplayEl = document.getElementById("timer-display");
+    const moveCountEl = document.getElementById("move-count");
+    const diffBtns = document.querySelectorAll(".diff-btn");
+    const refThumbBtn = document.getElementById("ref-thumb-btn");
+    const refThumbImg = document.getElementById("ref-thumb-img");
+    const previewModal = document.getElementById("preview-modal");
+    const previewModalImg = document.getElementById("preview-modal-img");
+    const resetBtn = document.getElementById("reset-btn");
+    const toggleNumBtn = document.getElementById("toggle-num-btn");
+
+    const confessionView = document.getElementById("confession-view");
+    const confessionTitleEl = document.getElementById("confession-title");
+    const confessionLinesEl = document.getElementById("confession-lines");
+    const tapHintEl = document.getElementById("tap-hint");
+    const decisionAreaEl = document.getElementById("decision-area");
+    const questionTextEl = document.getElementById("question-text");
+    const acceptBtn = document.getElementById("accept-btn");
+    const rejectBtn = document.getElementById("reject-btn");
+
+    const acceptedView = document.getElementById("accepted-view");
+    const acceptedTitleEl = document.getElementById("accepted-title");
+    const acceptedSubtitleEl = document.getElementById("accepted-subtitle");
+    const polaroidPhotoWrap = document.getElementById("polaroid-photo-wrap");
+    const polaroidCaptionEl = document.getElementById("polaroid-caption");
+    const moreFwBtn = document.getElementById("more-fw-btn");
+    const floatingHeartsEl = document.getElementById("floating-hearts");
+
+    const devBar = document.getElementById("dev-bar");
+    const devSkipBtn = document.getElementById("dev-skip-btn");
+    const devPuzzleInput = document.getElementById("dev-puzzle-input");
+    const devCoupleInput = document.getElementById("dev-couple-input");
+    const devReplayBtn = document.getElementById("dev-replay-btn");
+
+    /* =====================================================================
+       XỬ LÝ ẢNH & TẢI NGẦM (PRELOAD) CHỐNG RỚT MẠNG 4G NGOÀI TRỜI
+       ===================================================================== */
+    function createDefaultPuzzleArtwork() {
+      const c = document.createElement("canvas");
+      c.width = 600;
+      c.height = 600;
+      const ctx = c.getContext("2d");
+
+      const grad = ctx.createLinearGradient(0, 0, 600, 600);
+      grad.addColorStop(0, "#dbeafe");
+      grad.addColorStop(0.5, "#e0e7ff");
+      grad.addColorStop(1, "#ede9fe");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 600, 600);
+
+      // Các mảng tròn pastel trang trí
+      [
+        { x: 110, y: 120, r: 85, color: "rgba(99, 102, 241, 0.16)" },
+        { x: 490, y: 140, r: 95, color: "rgba(56, 189, 248, 0.18)" },
+        { x: 470, y: 470, r: 110, color: "rgba(139, 92, 246, 0.16)" }
+      ].forEach((b) => {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fillStyle = b.color;
+        ctx.fill();
+      });
+
+      // Mặt trời & đồi núi pastel
+      ctx.beginPath();
+      ctx.arc(300, 235, 66, 0, Math.PI * 2);
+      ctx.fillStyle = "#fde68a";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(0, 430);
+      ctx.quadraticCurveTo(180, 345, 340, 425);
+      ctx.quadraticCurveTo(490, 495, 600, 405);
+      ctx.lineTo(600, 600);
+      ctx.lineTo(0, 600);
+      ctx.closePath();
+      ctx.fillStyle = "#a5b4fc";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(0, 495);
+      ctx.quadraticCurveTo(220, 430, 420, 515);
+      ctx.quadraticCurveTo(520, 555, 600, 495);
+      ctx.lineTo(600, 600);
+      ctx.lineTo(0, 600);
+      ctx.closePath();
+      ctx.fillStyle = "#818cf8";
+      ctx.fill();
+
+      const drawCloud = (cx, cy, s) => {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+        ctx.beginPath();
+        ctx.arc(cx, cy, 24 * s, 0, Math.PI * 2);
+        ctx.arc(cx + 24 * s, cy - 10 * s, 28 * s, 0, Math.PI * 2);
+        ctx.arc(cx + 52 * s, cy, 22 * s, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      drawCloud(120, 215, 1);
+      drawCloud(395, 180, 0.85);
+
+      return c.toDataURL("image/png");
+    }
+
+    // Cắt vuông chính giữa (center-crop) để mọi ảnh ngang/dọc đều không bị méo
+    function loadAndCropSquareImage(src, callback) {
+      if (!src || src.trim() === "") {
+        callback(createDefaultPuzzleArtwork());
+        return;
+      }
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        try {
+          const size = Math.min(img.naturalWidth, img.naturalHeight);
+          const sx = (img.naturalWidth - size) / 2;
+          const sy = (img.naturalHeight - size) / 2;
+          const canvas = document.createElement("canvas");
+          canvas.width = 600;
+          canvas.height = 600;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, sx, sy, size, size, 0, 0, 600, 600);
+          callback(canvas.toDataURL("image/jpeg", 0.92));
+        } catch (err) {
+          callback(src);
+        }
+      };
+      img.onerror = () => callback(createDefaultPuzzleArtwork());
+      img.src = src;
+    }
+
+    // Tải ngầm couplePhoto ngay khi vừa mở trang để lưu vào bộ nhớ đệm trình duyệt
+    function preloadCouplePhoto(src) {
+      if (!src || src.trim() === "") return;
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        try {
+          // Chuyển sang DataURL trong bộ nhớ để kể cả mất mạng hoàn toàn vẫn hiện 100%
+          const maxDim = 900;
+          const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.naturalWidth * scale);
+          canvas.height = Math.round(img.naturalHeight * scale);
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          activeCouplePhotoUrl = canvas.toDataURL("image/jpeg", 0.9);
+        } catch (err) {
+          activeCouplePhotoUrl = src;
+        }
+      };
+      img.src = src;
+    }
+
+    /* =====================================================================
+       ĐỒNG HỒ ĐẾM GIỜ & LOGIC PUZZLE 4x4
+       ===================================================================== */
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function resetTimer() {
+      stopTimer();
+      elapsedSeconds = 0;
+      timerDisplayEl.textContent = "00:00";
+    }
+
+    function startTimerIfNeeded() {
+      if (timerInterval) return;
+      timerInterval = setInterval(() => {
+        elapsedSeconds++;
+        timerDisplayEl.textContent = formatTime(elapsedSeconds);
+      }, 1000);
+    }
+
+    function getSolvedBoard() {
+      const arr = [];
+      for (let i = 1; i < TOTAL_TILES; i++) arr.push(i);
+      arr.push(0);
+      return arr;
+    }
+
+    function getNeighbors(index) {
+      const r = Math.floor(index / GRID_SIZE);
+      const c = index % GRID_SIZE;
+      const res = [];
+      if (r > 0) res.push(index - GRID_SIZE);
+      if (r < GRID_SIZE - 1) res.push(index + GRID_SIZE);
+      if (c > 0) res.push(index - 1);
+      if (c < GRID_SIZE - 1) res.push(index + 1);
+      return res;
+    }
+
+    // Xáo bằng các bước đi hợp lệ ngược từ trạng thái hoàn chỉnh (100% luôn giải được)
+    function shuffleBoard(steps) {
+      board = getSolvedBoard();
+      let emptyIdx = board.indexOf(0);
+      let prevEmptyIdx = -1;
+
+      for (let i = 0; i < steps; i++) {
+        const candidates = getNeighbors(emptyIdx).filter((n) => n !== prevEmptyIdx);
+        const pick = candidates[Math.floor(Math.random() * candidates.length)];
+        [board[emptyIdx], board[pick]] = [board[pick], board[emptyIdx]];
+        prevEmptyIdx = emptyIdx;
+        emptyIdx = pick;
+      }
+
+      // Đảm bảo không bao giờ trùng trạng thái đã hoàn chỉnh
+      if (checkSolved()) {
+        const pick = getNeighbors(emptyIdx)[0];
+        [board[emptyIdx], board[pick]] = [board[pick], board[emptyIdx]];
+      }
+    }
+
+    function checkSolved() {
+      for (let i = 0; i < TOTAL_TILES - 1; i++) {
+        if (board[i] !== i + 1) return false;
+      }
+      return board[TOTAL_TILES - 1] === 0;
+    }
+
+    function updateDifficultyUI() {
+      diffBtns.forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.diff === currentDifficulty);
+      });
+    }
+
+    function updateNumberToggleUI() {
+      boardContainer.classList.toggle("hide-numbers", !showNumbers);
+      toggleNumBtn.textContent = showNumbers ? "Ẩn số" : "Hiện số";
+    }
+
+    function buildTileElements() {
+      boardInner.innerHTML = "";
+      refThumbImg.src = croppedPuzzleDataUrl;
+      previewModalImg.src = croppedPuzzleDataUrl;
+
+      for (let value = 1; value <= TOTAL_TILES; value++) {
+        const tile = document.createElement("div");
+        tile.className = value === TOTAL_TILES ? "tile last-piece" : "tile";
+        tile.dataset.value = String(value);
+
+        const origRow = Math.floor((value - 1) / GRID_SIZE);
+        const origCol = (value - 1) % GRID_SIZE;
+        tile.style.backgroundImage = `url("${croppedPuzzleDataUrl}")`;
+        tile.style.backgroundSize = "400% 400%";
+        tile.style.backgroundPosition = `${(origCol / 3) * 100}% ${(origRow / 3) * 100}%`;
+
+        if (value < TOTAL_TILES) {
+          const badge = document.createElement("span");
+          badge.className = "tile-number";
+          badge.textContent = String(value);
+          tile.appendChild(badge);
+          tile.addEventListener("click", () => handleTileClick(value));
+        }
+
+        boardInner.appendChild(tile);
+      }
+    }
+
+    function renderBoard() {
+      const cellSize = boardInner.clientWidth / GRID_SIZE;
+      if (!cellSize) return;
+
+      for (let idx = 0; idx < TOTAL_TILES; idx++) {
+        const val = board[idx];
+        if (val === 0) continue;
+        const tile = boardInner.querySelector(`.tile[data-value="${val}"]`);
+        if (!tile) continue;
+        const r = Math.floor(idx / GRID_SIZE);
+        const c = idx % GRID_SIZE;
+        tile.style.transform = `translate(${c * cellSize + 3}px, ${r * cellSize + 3}px)`;
+      }
+
+      const lastTile = boardInner.querySelector(`.tile[data-value="${TOTAL_TILES}"]`);
+      if (lastTile) {
+        lastTile.style.transform = `translate(${3 * cellSize + 3}px, ${3 * cellSize + 3}px)`;
+      }
+    }
+
+    function handleTileClick(value) {
+      if (isSolved) return;
+      const tileIdx = board.indexOf(value);
+      const emptyIdx = board.indexOf(0);
+      if (!getNeighbors(emptyIdx).includes(tileIdx)) return;
+
+      startTimerIfNeeded();
+      [board[tileIdx], board[emptyIdx]] = [board[emptyIdx], board[tileIdx]];
+      moves++;
+      moveCountEl.textContent = String(moves);
+      renderBoard();
+
+      if (checkSolved()) {
+        onPuzzleSolved();
+      }
+    }
+
+    function initGame() {
+      isSolved = false;
+      moves = 0;
+      moveCountEl.textContent = "0";
+      resetTimer();
+      boardContainer.classList.remove("solved-sparkle");
+      updateDifficultyUI();
+      shuffleBoard(CONFIG.difficultyMoves[currentDifficulty]);
+      buildTileElements();
+      updateNumberToggleUI();
+      requestAnimationFrame(renderBoard);
+    }
+
+    /* =====================================================================
+       MÀN HÌNH 2: CHUYỂN CẢNH HỒNG + TRÁI TIM + TỎ TÌNH
+       ===================================================================== */
+    function onPuzzleSolved() {
+      isSolved = true;
+      stopTimer();
+
+      const lastTile = boardInner.querySelector(`.tile[data-value="${TOTAL_TILES}"]`);
+      if (lastTile) lastTile.classList.add("revealed");
+      boardContainer.classList.add("solved-sparkle");
+
+      // Giữ hiệu ứng hoàn thành ~1.2 giây rồi chuyển cảnh mượt sang màn tỏ tình
+      setTimeout(() => {
+        gameSection.classList.add("hiding");
+        document.body.classList.add("romantic-mode");
+        document.title = "Gửi cậu một điều bí mật 💗";
+        startFloatingHearts();
+
+        setTimeout(() => {
+          gameSection.classList.add("hidden");
+          loveSection.classList.remove("hidden");
+          requestAnimationFrame(() => loveSection.classList.add("visible"));
+          startConfessionSequence();
+        }, 550);
+      }, 1200);
+    }
+
+    function startFloatingHearts() {
+      stopFloatingHearts();
+      const emojis = ["💗", "💖", "💕", "🩷", "💓", "✨"];
+      const spawn = () => {
+        const el = document.createElement("span");
+        el.className = "bg-heart";
+        el.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+        el.style.left = `${Math.random() * 96}%`;
+        el.style.fontSize = `${14 + Math.random() * 18}px`;
+        el.style.setProperty("--drift", `${(Math.random() - 0.5) * 70}px`);
+        el.style.setProperty("--rot", `${(Math.random() - 0.5) * 50}deg`);
+        const dur = 5.5 + Math.random() * 4.5;
+        el.style.animationDuration = `${dur}s`;
+        floatingHeartsEl.appendChild(el);
+        setTimeout(() => el.remove(), dur * 1000);
+      };
+      for (let i = 0; i < 6; i++) setTimeout(spawn, i * 200);
+      floatingHeartInterval = setInterval(spawn, 520);
+    }
+
+    function stopFloatingHearts() {
+      if (floatingHeartInterval) {
+        clearInterval(floatingHeartInterval);
+        floatingHeartInterval = null;
+      }
+      floatingHeartsEl.innerHTML = "";
+    }
+
+    function startConfessionSequence() {
+      confessionTitleEl.textContent = CONFIG.confessionTitle;
+      questionTextEl.textContent = CONFIG.questionText;
+      acceptBtn.textContent = CONFIG.yesBtnText;
+
+      currentLineIndex = 0;
+      confessionLinesEl.innerHTML = "";
+      decisionAreaEl.classList.remove("show");
+      tapHintEl.style.opacity = "0.75";
+      showNextConfessionLine();
+    }
+
+    function showNextConfessionLine() {
+      if (revealTimer) {
+        clearTimeout(revealTimer);
+        revealTimer = null;
+      }
+
+      if (currentLineIndex >= CONFIG.confessionLines.length) {
+        tapHintEl.style.opacity = "0";
+        decisionAreaEl.classList.add("show");
+        return;
+      }
+
+      const p = document.createElement("p");
+      p.className = "confession-line";
+      p.textContent = CONFIG.confessionLines[currentLineIndex];
+      confessionLinesEl.appendChild(p);
+      currentLineIndex++;
+
+      if (currentLineIndex < CONFIG.confessionLines.length) {
+        revealTimer = setTimeout(showNextConfessionLine, 1650);
+      } else {
+        revealTimer = setTimeout(() => {
+          tapHintEl.style.opacity = "0";
+          decisionAreaEl.classList.add("show");
+        }, 850);
+      }
+    }
+
+    /* =====================================================================
+       NÚT TỪ CHỐI TELEPORT NGẪU NHIÊN TỨC THỜI (KHÔNG ĐÈ NÚT ĐỒNG Ý)
+       ===================================================================== */
+    function spawnTeleportPuff(x, y) {
+      const puff = document.createElement("span");
+      puff.className = "teleport-puff";
+      puff.textContent = "✨💨";
+      puff.style.left = `${x}px`;
+      puff.style.top = `${y}px`;
+      document.body.appendChild(puff);
+      setTimeout(() => puff.remove(), 580);
+    }
+
+    function teleportRejectButton(e) {
+      if (e) e.preventDefault();
+
+      const oldRect = rejectBtn.getBoundingClientRect();
+      spawnTeleportPuff(oldRect.left + oldRect.width / 2, oldRect.top + oldRect.height / 2);
+
+      // Đổi câu trêu chọc lặp vòng vô hạn
+      const nextText = CONFIG.noTexts[rejectClickCount % CONFIG.noTexts.length];
+      rejectClickCount++;
+      rejectBtn.textContent = nextText;
+
+      // Tăng nhẹ kích thước nút Đồng ý (giới hạn tối đa 1.38x để không vỡ bố cục)
+      acceptScale = Math.min(1.38, acceptScale + 0.06);
+      acceptBtn.style.transform = `scale(${acceptScale.toFixed(2)})`;
+
+      // Chuyển sang fixed để dịch chuyển tự do trong viewport
+      if (rejectBtn.parentElement !== document.body) {
+        document.body.appendChild(rejectBtn);
+      } 
+      rejectBtn.style.position = "fixed";
+
+      const btnRect = rejectBtn.getBoundingClientRect();
+      const acceptRect = acceptBtn.getBoundingClientRect();
+      const pad = 16;
+      const bottomSafe = CONFIG.devMode ? 76 : 20;
+      const maxX = Math.max(pad, window.innerWidth - btnRect.width - pad);
+      const maxY = Math.max(pad, window.innerHeight - btnRect.height - bottomSafe);
+
+      let newX = pad;
+      let newY = pad;
+
+      // Tìm tọa độ random không đè lên nút Đồng ý và đủ xa vị trí cũ
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const cx = pad + Math.random() * (maxX - pad);
+        const cy = pad + Math.random() * (maxY - pad);
+
+        const distFromOld = Math.hypot(cx - oldRect.left, cy - oldRect.top);
+        const overlapsAccept =
+          cx < acceptRect.right + 20 &&
+          cx + btnRect.width > acceptRect.left - 20 &&
+          cy < acceptRect.bottom + 20 &&
+          cy + btnRect.height > acceptRect.top - 20;
+
+        if (!overlapsAccept && (distFromOld > 90 || attempt > 24)) {
+          newX = cx;
+          newY = cy;
+          break;
+        }
+      }
+
+      rejectBtn.style.left = `${Math.round(newX)}px`;
+      rejectBtn.style.top = `${Math.round(newY)}px`;
+
+      // Hiệu ứng pop-in tức thời (scale 0.2 -> 1)
+      rejectBtn.classList.remove("teleport-pop");
+      void rejectBtn.offsetWidth;
+      rejectBtn.classList.add("teleport-pop");
+    }
+
+    /* =====================================================================
+       MÀN HÌNH 3: ĐỒNG Ý -> PHÁO HOA TRÁI TIM + ẢNH POLAROID
+       ===================================================================== */
+    function getDefaultCoupleSvg() {
+      return `
+        <svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Minh họa cặp đôi">
+          <defs>
+            <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ffe4f1"/>
+              <stop offset="100%" stop-color="#fbcfe8"/>
+            </linearGradient>
+          </defs>
+          <rect width="400" height="300" fill="url(#sky)"/>
+          <circle cx="80" cy="65" r="34" fill="#fff1f7" opacity="0.7"/>
+          <circle cx="330" cy="80" r="44" fill="#fff1f7" opacity="0.6"/>
+          <path d="M200 120 C200 100 170 86 155 104 C142 120 156 144 200 172 C244 144 258 120 245 104 C230 86 200 100 200 120 Z" fill="#ec4899"/>
+          <circle cx="145" cy="195" r="32" fill="#ffe5d9"/>
+          <path d="M113 190 C115 156 175 156 177 190 C165 178 125 178 113 190 Z" fill="#475569"/>
+          <circle cx="135" cy="196" r="3.2" fill="#1e293b"/>
+          <circle cx="155" cy="196" r="3.2" fill="#1e293b"/>
+          <path d="M140 206 Q145 212 150 206" stroke="#db2777" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          <path d="M112 280 C115 236 175 236 178 280 Z" fill="#60a5fa"/>
+          <circle cx="255" cy="195" r="32" fill="#ffe5d9"/>
+          <path d="M220 198 C222 152 288 152 290 198 C286 225 278 232 272 222 C270 185 240 185 238 222 C232 232 224 225 220 198 Z" fill="#7c2d12"/>
+          <circle cx="245" cy="196" r="3.2" fill="#1e293b"/>
+          <circle cx="265" cy="196" r="3.2" fill="#1e293b"/>
+          <path d="M250 206 Q255 212 260 206" stroke="#db2777" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          <path d="M222 280 C225 236 285 236 288 280 Z" fill="#f472b6"/>
+          <text x="115" y="128" font-size="20">💖</text>
+          <text x="265" y="122" font-size="18">✨</text>
+          <text x="188" y="242" font-size="22">💕</text>
+        </svg>
+      `;
+    }
+
+    function renderCouplePhoto() {
+      polaroidPhotoWrap.innerHTML = "";
+      if (activeCouplePhotoUrl && activeCouplePhotoUrl.trim() !== "") {
+        const img = document.createElement("img");
+        img.src = activeCouplePhotoUrl;
+        img.alt = "Kỷ niệm của tụi mình";
+        img.onerror = () => { polaroidPhotoWrap.innerHTML = getDefaultCoupleSvg(); };
+        polaroidPhotoWrap.appendChild(img);
+      } else {
+        polaroidPhotoWrap.innerHTML = getDefaultCoupleSvg();
+      }
+      polaroidCaptionEl.textContent = CONFIG.polaroidCaption;
+    }
+
+    function handleAccept() {
+      rejectBtn.classList.add("hidden");
+      confessionView.classList.add("hidden");
+      acceptedTitleEl.textContent = CONFIG.celebrationTitle;
+      acceptedSubtitleEl.textContent = CONFIG.celebrationNote;
+      renderCouplePhoto();
+      acceptedView.classList.remove("hidden");
+      startHeartFireworks();
+    }
+
+    /* =====================================================================
+       PHÁO HOA TRÁI TIM BẰNG HTML5 CANVAS
+       ===================================================================== */
+    const fwCanvas = document.getElementById("fireworks-canvas");
+    const fwCtx = fwCanvas.getContext("2d");
+    let fwParticles = [];
+    let fwAnimId = null;
+    let fwLaunchInterval = null;
+
+    function resizeFireworksCanvas() {
+      fwCanvas.width = window.innerWidth;
+      fwCanvas.height = window.innerHeight;
+    }
+
+    function spawnHeartBurst(cx, cy) {
+      const colors = ["#ec4899", "#f43f5e", "#fb7185", "#facc15", "#ffffff", "#f472b6"];
+      const mainColor = colors[Math.floor(Math.random() * colors.length)];
+      const count = 56;
+      const scale = 0.16 + Math.random() * 0.08;
+
+      for (let i = 0; i < count; i++) {
+        const t = (Math.PI * 2 * i) / count;
+        const hx = 16 * Math.pow(Math.sin(t), 3);
+        const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+        fwParticles.push({
+          x: cx,
+          y: cy,
+          vx: hx * scale + (Math.random() - 0.5) * 0.35,
+          vy: hy * scale + (Math.random() - 0.5) * 0.35,
+          alpha: 1,
+          decay: 0.011 + Math.random() * 0.008,
+          size: 2.4 + Math.random() * 2.2,
+          color: Math.random() > 0.25 ? mainColor : "#ffffff"
+        });
+      }
+    }
+
+    function launchRandomBurst() {
+      const x = fwCanvas.width * (0.18 + Math.random() * 0.64);
+      const y = fwCanvas.height * (0.15 + Math.random() * 0.42);
+      spawnHeartBurst(x, y);
+    }
+
+    function animateFireworks() {
+      fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
+      for (let i = fwParticles.length - 1; i >= 0; i--) {
+        const p = fwParticles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.035;
+        p.vx *= 0.985;
+        p.vy *= 0.985;
+        p.alpha -= p.decay;
+        if (p.alpha <= 0) {
+          fwParticles.splice(i, 1);
+          continue;
+        }
+        fwCtx.save();
+        fwCtx.globalAlpha = p.alpha;
+        fwCtx.fillStyle = p.color;
+        fwCtx.shadowBlur = 10;
+        fwCtx.shadowColor = p.color;
+        fwCtx.beginPath();
+        fwCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        fwCtx.fill();
+        fwCtx.restore();
+      }
+      fwAnimId = requestAnimationFrame(animateFireworks);
+    }
+
+    function startHeartFireworks() {
+      resizeFireworksCanvas();
+      fwCanvas.classList.add("active");
+      launchRandomBurst();
+      setTimeout(launchRandomBurst, 260);
+      setTimeout(launchRandomBurst, 550);
+      if (!fwAnimId) animateFireworks();
+      if (fwLaunchInterval) clearInterval(fwLaunchInterval);
+      fwLaunchInterval = setInterval(launchRandomBurst, 950);
+    }
+
+    function stopHeartFireworks() {
+      if (fwLaunchInterval) { clearInterval(fwLaunchInterval); fwLaunchInterval = null; }
+      if (fwAnimId) { cancelAnimationFrame(fwAnimId); fwAnimId = null; }
+      fwParticles = [];
+      fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
+      fwCanvas.classList.remove("active");
+    }
+
+    /* =====================================================================
+       RESET TOÀN BỘ & GẮN SỰ KIỆN
+       ===================================================================== */
+    function resetEntireApp() {
+      stopHeartFireworks();
+      stopFloatingHearts();
+      if (revealTimer) { clearTimeout(revealTimer); revealTimer = null; }
+
+      document.body.classList.remove("romantic-mode");
+      document.title = "Slide Puzzle 4×4";
+
+      loveSection.classList.remove("visible");
+      loveSection.classList.add("hidden");
+      acceptedView.classList.add("hidden");
+      confessionView.classList.remove("hidden");
+
+      rejectClickCount = 0;
+      acceptScale = 1;
+      acceptBtn.style.transform = "scale(1)";
+      rejectBtn.classList.remove("hidden", "teleport-pop");
+      rejectBtn.textContent = "Từ chối 🙈";
+      const actionsWrap = document.querySelector(".decision-actions");
+      if (actionsWrap && rejectBtn.parentElement !== actionsWrap) {
+        actionsWrap.appendChild(rejectBtn);
+      }
+      rejectBtn.style.position = "";
+      rejectBtn.style.left = "";
+      rejectBtn.style.top = "";
+
+      gameSection.classList.remove("hidden", "hiding");
+      initGame();
+    }
+
+    // Chuyển độ khó Dễ | Vừa | Khó
+    diffBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const diff = btn.dataset.diff;
+        if (!diff || diff === currentDifficulty) return;
+        currentDifficulty = diff;
+        initGame();
+      });
+    });
+
+    // Phóng to xem nhanh ảnh mẫu
+    refThumbBtn.addEventListener("click", () => previewModal.classList.add("open"));
+    previewModal.addEventListener("click", () => previewModal.classList.remove("open"));
+
+    resetBtn.addEventListener("click", initGame);
+
+    toggleNumBtn.addEventListener("click", () => {
+      showNumbers = !showNumbers;
+      updateNumberToggleUI();
+    });
+
+    confessionLinesEl.addEventListener("click", () => {
+      if (currentLineIndex < CONFIG.confessionLines.length) showNextConfessionLine();
+    });
+
+    acceptBtn.addEventListener("click", handleAccept);
+    rejectBtn.addEventListener("click", teleportRejectButton);
+
+    moreFwBtn.addEventListener("click", () => {
+      launchRandomBurst();
+      setTimeout(launchRandomBurst, 180);
+      setTimeout(launchRandomBurst, 360);
+    });
+
+    // Khởi tạo thanh công cụ Test (chỉ hiện khi devMode === true)
+    if (CONFIG.devMode) {
+      devBar.classList.remove("hidden");
+
+      devSkipBtn.addEventListener("click", () => {
+        if (isSolved) return;
+        board = getSolvedBoard();
+        renderBoard();
+        onPuzzleSolved();
+      });
+
+      devReplayBtn.addEventListener("click", resetEntireApp);
+
+      devPuzzleInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          loadAndCropSquareImage(reader.result, (croppedUrl) => {
+            croppedPuzzleDataUrl = croppedUrl;
+            initGame();
+          });
+        };
+        reader.readAsDataURL(file);
+      });
+
+      devCoupleInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          activeCouplePhotoUrl = reader.result;
+          if (!acceptedView.classList.contains("hidden")) {
+            renderCouplePhoto();
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+    } else {
+      document.body.classList.add("prod-mode");
+    }
+
+    window.addEventListener("resize", () => {
+      renderBoard();
+      resizeFireworksCanvas();
+    });
+
+    window.onload = function () {
+      resizeFireworksCanvas();
+      preloadCouplePhoto(CONFIG.couplePhoto);
+      loadAndCropSquareImage(CONFIG.puzzleImage, (croppedUrl) => {
+        croppedPuzzleDataUrl = croppedUrl;
+        initGame();
+      });
+    };
+  </script>
+</body>
+</html>

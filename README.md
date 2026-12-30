@@ -56,8 +56,8 @@ Open `index.html` and locate the `CONFIG` object at the top of the `<script>` ta
 
 | Property | Description | Recommended for Production |
 | :--- | :--- | :--- |
-| `puzzle-image` | Path to the puzzle image (falls back to built-in artwork if empty) | `"./puzzle.jpg"` |
-| `final-image` | Path to the Polaroid photo shown after tapping **Accept** | `"./couple.jpg"` |
+| `puzzleImage` | Path to the puzzle image (falls back to built-in artwork if empty) | `"./puzzle-image.jpg"` |
+| `couplePhoto` | Path to the Polaroid photo shown after tapping **Accept** | `"./final-image.jpg"` |
 | `devMode` | Toggles the bottom test toolbar | Set to **`false`** before sharing |
 | **Confession text & titles** | Message lines displayed after solving the puzzle | Customize with your own words |
 | **Decline button prompts** | Rotating teasing messages triggered on each teleport | Personalize to match your vibe |
